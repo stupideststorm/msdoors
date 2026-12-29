@@ -1,4 +1,318 @@
 --[[
+    DOORS Global Announce (;announce / ;anc)
+    Made by @stupideststorm on ScriptBlox
+    DOORS notification style for everyone running this script.
+
+    Usage (in chat):
+        ;anc <message>        (only @sub2a3dynjames17)
+        ;announce <message>   (same thing)
+]]
+
+-- // Services
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local TextChatService = game:GetService("TextChatService")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CoreGui = game:GetService("CoreGui")
+
+-- // Config
+local BIN_URL = "https://" .. "api.jsonbin.io/v3/b/6b2f4f4f20bef432c745e248"
+local OWNER_USERNAME = "sub2a3dynjames17"
+local ACCENT = Color3.fromRGB(255, 222, 189)
+local POLL_INTERVAL = 6
+local NOTIF_TIME = 6
+local SOUND_ID = "rbxassetid://10469938989"
+
+-- // Notification UI (DOORS achievement style)
+local uiParent = (gethui and gethui()) or CoreGui
+if uiParent:FindFirstChild("DoorsGlobalAnnounce") then
+    uiParent.DoorsGlobalAnnounce:Destroy()
+end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "DoorsGlobalAnnounce"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.DisplayOrder = 9999
+gui.Parent = uiParent
+
+local holder = Instance.new("Frame")
+holder.Name = "Holder"
+holder.Size = UDim2.new(1, 0, 1, 0)
+holder.BackgroundTransparency = 1
+holder.Parent = gui
+
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 12)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.FillDirection = Enum.FillDirection.Vertical
+layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+layout.VerticalAlignment = Enum.VerticalAlignment.Top
+layout.Parent = holder
+
+local pad = Instance.new("UIPadding")
+pad.PaddingTop = UDim.new(0, 15)
+pad.PaddingRight = UDim.new(0, 15)
+pad.Parent = holder
+
+local activeNotifs = {}
+
+local function playSound(parent)
+    local snd = Instance.new("Sound")
+    snd.SoundId = SOUND_ID
+    snd.Volume = 0.575
+    snd.Parent = parent
+    task.spawn(function()
+        task.wait(0.1)
+        pcall(function() snd:Play() end)
+        task.wait(4)
+        if snd then snd:Destroy() end
+    end)
+end
+
+local function showDoorsAnnouncement(author, message)
+    local item = Instance.new("Frame")
+    item.Name = "Announcement"
+    item.Size = UDim2.new(0, 360, 0, 92)
+    item.Position = UDim2.new(1.2, 0, 0, 0)
+    item.AnchorPoint = Vector2.new(1, 0)
+    item.BackgroundTransparency = 1
+    item.ZIndex = 2000
+    item.LayoutOrder = tick()
+    item.Parent = holder
+
+    local panel = Instance.new("Frame")
+    panel.Name = "F"
+    panel.Size = UDim2.new(1, 0, 1, 0)
+    panel.Position = UDim2.new(1.1, 0, 0, 0)
+    panel.BackgroundColor3 = Color3.fromRGB(38, 25, 25)
+    panel.BackgroundTransparency = 0.25
+    panel.BorderSizePixel = 0
+    panel.ZIndex = 2000
+    panel.Parent = item
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = ACCENT
+    stroke.Thickness = 3
+    stroke.Parent = panel
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 10)
+    corner.Parent = panel
+
+    local glow = Instance.new("ImageLabel")
+    glow.Name = "Glow"
+    glow.Size = UDim2.new(2, 0, 4, 0)
+    glow.Position = UDim2.new(-0.5, 0, 0.5, 0)
+    glow.AnchorPoint = Vector2.new(0, 0.5)
+    glow.Image = "rbxassetid://61997378"
+    glow.ImageColor3 = ACCENT
+    glow.ImageTransparency = 0
+    glow.BackgroundTransparency = 1
+    glow.ZIndex = 1999
+    glow.Parent = item
+
+    local top = Instance.new("TextLabel")
+    top.Name = "Top"
+    top.Size = UDim2.new(1, -10, 0, 18)
+    top.Position = UDim2.new(0, 5, 0, 5)
+    top.BackgroundTransparency = 1
+    top.Text = "ANNOUNCEMENT"
+    top.TextColor3 = ACCENT
+    top.Font = Enum.Font.FredokaOne
+    top.TextSize = 15
+    top.TextXAlignment = Enum.TextXAlignment.Left
+    top.ZIndex = 2001
+    top.Parent = panel
+
+    local img = Instance.new("ImageLabel")
+    img.Name = "Img"
+    img.Size = UDim2.new(0.2, 0, 0.7, 0)
+    img.Position = UDim2.new(0.03, 0, 0.25, 0)
+    img.BackgroundTransparency = 1
+    img.BorderSizePixel = 0
+    img.Image = "rbxassetid://6023426923"
+    img.ScaleType = Enum.ScaleType.Fit
+    img.ZIndex = 2001
+    img.Parent = panel
+
+    local det = Instance.new("Frame")
+    det.Name = "Det"
+    det.Size = UDim2.new(0.72, 0, 0.72, 0)
+    det.Position = UDim2.new(0.25, 0, 0.24, 0)
+    det.BackgroundTransparency = 1
+    det.ZIndex = 2001
+    det.Parent = panel
+
+    local detLayout = Instance.new("UIListLayout")
+    detLayout.Padding = UDim.new(0, 2)
+    detLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    detLayout.Parent = det
+
+    local function makeLabel(name, sizeY, color, font, textSize, order)
+        local lbl = Instance.new("TextLabel")
+        lbl.Name = name
+        lbl.Size = UDim2.new(1, 0, sizeY, 0)
+        lbl.BackgroundTransparency = 1
+        lbl.TextColor3 = color
+        lbl.TextWrapped = true
+        lbl.Font = font
+        lbl.TextSize = textSize
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.TextYAlignment = Enum.TextYAlignment.Top
+        lbl.TextTruncate = Enum.TextTruncate.AtEnd
+        lbl.ZIndex = 2001
+        lbl.LayoutOrder = order
+        lbl.Parent = det
+        return lbl
+    end
+
+    local title = makeLabel("Title", 0.36, ACCENT, Enum.Font.GothamBlack, 18, 1)
+    local desc = makeLabel("Desc", 0.42, Color3.fromRGB(221, 180, 151), Enum.Font.GothamMedium, 14, 2)
+    local reason = makeLabel("Reason", 0.22, Color3.fromRGB(200, 165, 140), Enum.Font.Gotham, 12, 3)
+
+    title.Text = "@" .. tostring(author)
+    desc.Text = tostring(message)
+    reason.Text = "Global Announcement"
+
+    playSound(item)
+
+    panel:TweenPosition(UDim2.new(0, 0, 0, 0), "Out", "Sine", 0.8, true)
+    TweenService:Create(glow, TweenInfo.new(2, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { ImageTransparency = 1 }):Play()
+
+    table.insert(activeNotifs, item)
+
+    task.spawn(function()
+        task.wait(NOTIF_TIME)
+        panel:TweenPosition(UDim2.new(1.1, 0, 0, 0), "In", "Sine", 0.6, true)
+        task.wait(0.6)
+        local idx = table.find(activeNotifs, item)
+        if idx then table.remove(activeNotifs, idx) end
+        item:Destroy()
+    end)
+end
+
+-- // HTTP helpers
+local function httpRequest(opts)
+    if request then
+        return request(opts)
+    elseif http_request then
+        return http_request(opts)
+    else
+        return HttpService:RequestAsync(opts)
+    end
+end
+
+local function publishAnnounce(author, message)
+    local payload = {
+        id = tostring(os.time()) .. "_" .. tostring(math.random(100000, 999999)),
+        author = author,
+        message = message,
+    }
+    local ok, res = pcall(function()
+        return httpRequest({
+            Url = BIN_URL,
+            Method = "PUT",
+            Headers = { ["Content-Type"] = "application/json" },
+            Body = HttpService:JSONEncode(payload),
+        })
+    end)
+    if ok and res and (res.Success == true or res.StatusCode == 200 or (type(res) == "table" and res.success == true)) then
+        return payload.id
+    end
+    return nil
+end
+
+-- // Chat listener (only @sub2a3dynjames17)
+local lastId = nil
+
+local function isValidSender(player)
+    if not player then return false end
+    return player.Name:lower() == OWNER_USERNAME:lower()
+        or player.DisplayName:lower() == OWNER_USERNAME:lower()
+end
+
+local function parseCommand(text)
+    local lower = text:lower()
+    local msg
+    local pos = lower:match("^%s*;anc%s+()")
+    if not pos then
+        pos = lower:match("^%s*;announce%s+()")
+    end
+    if pos then
+        msg = text:sub(pos)
+    end
+    if not msg or msg == "" then return nil end
+    if #msg > 200 then msg = msg:sub(1, 200) end
+    return msg
+end
+
+local function handleOutgoingChat(speakerName, text)
+    if not text then return end
+    local player
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr.Name:lower() == tostring(speakerName):lower() then
+            player = plr
+            break
+        end
+    end
+    if not isValidSender(player) then return end
+
+    local msg = parseCommand(text)
+    if not msg then return end
+
+    local newId = publishAnnounce("@" .. OWNER_USERNAME, msg)
+    if newId then
+        lastId = newId
+        showDoorsAnnouncement(OWNER_USERNAME, msg)
+    end
+end
+
+if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
+    TextChatService.MessageReceived:Connect(function(message)
+        local source = message.TextSource
+        if not source then return end
+        local player = Players:GetPlayerByUserId(source.UserId)
+        local name = player and player.Name or source.Name
+        handleOutgoingChat(name, message.Text)
+    end)
+else
+    local events = ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
+    if events and events:FindFirstChild("OnMessageDoneFiltering") then
+        events.OnMessageDoneFiltering.OnClientEvent:Connect(function(messageData)
+            if type(messageData) ~= "table" then return end
+            handleOutgoingChat(messageData.FromSpeaker, messageData.Message)
+        end)
+    end
+end
+
+-- // Poll the bin for new announcements
+task.spawn(function()
+    while true do
+        local ok, res = pcall(function()
+            return game:HttpGet(BIN_URL .. "/latest?t=" .. os.time())
+        end)
+        if ok and res then
+            local parsed, raw = pcall(function() return HttpService:JSONDecode(res) end)
+            local data = (parsed and type(raw) == "table") and (raw.record or raw) or nil
+            if data and data.id then
+                if lastId == nil then
+                    lastId = data.id
+                elseif data.id ~= lastId then
+                    lastId = data.id
+                    showDoorsAnnouncement(data.author or OWNER_USERNAME, data.message or "")
+                end
+            end
+        end
+        task.wait(POLL_INTERVAL)
+    end
+end)
+
+-- // ScriptBlox analytics (keep this!)
+pcall(function() loadstring(game:HttpGet("https://scriptblox.com/ingest/clientv2.lua"))("proj_6f64c62703dd", "1.0.0", false) end)
+--[[
 You really came this far just to deobfuscate a simple script that was already keyless?
 If you post this on GitHub or ScriptBlox, I will take it down, and I will RAT you.
 You can use my projects, I don't mind, but you will not skid them.
